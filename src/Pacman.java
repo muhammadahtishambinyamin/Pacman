@@ -24,11 +24,11 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
     private Image heroLeftimg;
     private Image heroRightimg;
 
-    HashSet<myBlock> walls;
-    HashSet<myBlock> ghosts;
-    HashSet<myBlock> coins;
+    HashSet<GameObject> walls;
+    HashSet<GameCharacter> ghosts;
+    HashSet<GameObject> coins;
 
-    myBlock hero;
+    GameCharacter hero;
 
     int score = 0;
     boolean gameOver = false;
@@ -60,13 +60,12 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
     };
 
     public Pacman() {
-
         setPreferredSize(new Dimension(mycols * boxsize, myrows * boxsize));
         setBackground(Color.black);
         addKeyListener(this);
         setFocusable(true);
 
-        // get the images to got laoded in the program
+        // load the images
         wall = new ImageIcon(getClass().getResource("/wall.png")).getImage();
         ghost1img = new ImageIcon(getClass().getResource("/Ghost1.png")).getImage();
         ghost2img = new ImageIcon(getClass().getResource("/Ghost2.png")).getImage();
@@ -76,72 +75,26 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
         heroDownimg = new ImageIcon(getClass().getResource("/heroDown.png")).getImage();
         heroLeftimg = new ImageIcon(getClass().getResource("/heroLeft.png")).getImage();
         heroRightimg = new ImageIcon(getClass().getResource("/heroRight.png")).getImage();
+        
         LoadMap();
-        for (myBlock ghost : ghosts) {
+        for (GameCharacter ghost : ghosts) {
             char newDirection = directions[rand.nextInt(directions.length)];
-            ghost.modifyDirection(newDirection);
+            ghost.modifyDirection(newDirection, walls);
         }
 
         gameLoop = new Timer(50, this);
         gameLoop.start();
     }
 
-    class myBlock {
-        private int x;
-        private int y;
-        private int width;
-        private int height;
-        private Image img;
-
-        int startX;
-        int startY;
-        // directions could be UPDOWN (U), DOWN (D), LEFT (L), RIGHT (R)
-        char myDirection = 'U';
-        char nextDirection = 'U';
-        int speedx = 0;
-        int speedy = 0;
-
-        public myBlock(int x, int y, int width, int height, Image img) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.img = img;
-            this.startX = x;
-            this.startY = y;
+    public void resetGame() {
+        score = 0;
+        gameOver = false;
+        LoadMap();
+        for (GameCharacter ghost : ghosts) {
+            char newDirection = directions[rand.nextInt(directions.length)];
+            ghost.modifyDirection(newDirection, walls);
         }
-
-        void modifyDirection(char a) {
-            char oldDirection = this.myDirection;
-            this.myDirection = a;
-            modifySpeed();
-            this.x += this.speedx;
-            this.y += this.speedy;
-            for (myBlock wall : walls) {
-                if (checkCollision(this, wall)) {
-                    this.x -= this.speedx;
-                    this.y -= this.speedy;
-                    this.myDirection = oldDirection;
-                    modifySpeed();
-                }
-            }
-        }
-
-        void modifySpeed() {
-            if (this.myDirection == 'U') {
-                this.speedx = 0;
-                this.speedy = -boxsize / 4;
-            } else if (this.myDirection == 'D') {
-                this.speedx = 0;
-                this.speedy = boxsize / 4;
-            } else if (this.myDirection == 'L') {
-                this.speedx = -boxsize / 4;
-                this.speedy = 0;
-            } else if (this.myDirection == 'R') {
-                this.speedx = boxsize / 4;
-                this.speedy = 0;
-            }
-        }
+        gameLoop.start();
     }
 
     private void LoadMap() {
@@ -153,21 +106,23 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
             for (int j = 0; j < mycols; j++) {
                 char c = tileMap[i].charAt(j);
                 if (c == 'X') { // blocks
-                    walls.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, wall));
+                    walls.add(new GameObject(j * boxsize, i * boxsize, boxsize, boxsize, wall));
                 } else if (c == 'O') { // empty walls
-                    walls.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, null));
+                    walls.add(new GameObject(j * boxsize, i * boxsize, boxsize, boxsize, null));
                 } else if (c == 'P') { // hero
-                    hero = new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, heroRightimg);
+                    hero = new GameCharacter(j * boxsize, i * boxsize, boxsize, boxsize, heroRightimg, boxsize);
+                    hero.setDirection('R');
+                    hero.setNextDirection('R');
                 } else if (c == ' ') { // coins
-                    coins.add(new myBlock(14 + (j * boxsize), 14 + (i * boxsize), 4, 4, null));
+                    coins.add(new GameObject(14 + (j * boxsize), 14 + (i * boxsize), 4, 4, null));
                 } else if (c == 'b') { // ghosts
-                    ghosts.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, ghost1img));
+                    ghosts.add(new GameCharacter(j * boxsize, i * boxsize, boxsize, boxsize, ghost1img, boxsize));
                 } else if (c == 'o') { // ghosts
-                    ghosts.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, ghost2img));
+                    ghosts.add(new GameCharacter(j * boxsize, i * boxsize, boxsize, boxsize, ghost2img, boxsize));
                 } else if (c == 'p') { // ghosts
-                    ghosts.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, ghost3img));
+                    ghosts.add(new GameCharacter(j * boxsize, i * boxsize, boxsize, boxsize, ghost3img, boxsize));
                 } else if (c == 'r') { // ghosts
-                    ghosts.add(new myBlock(j * boxsize, i * boxsize, boxsize, boxsize, ghost4img));
+                    ghosts.add(new GameCharacter(j * boxsize, i * boxsize, boxsize, boxsize, ghost4img, boxsize));
                 }
             }
         }
@@ -179,26 +134,26 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
     }
 
     public void draw(Graphics g) {
-        for (myBlock wall : walls) {
-            if (wall.img != null) {
-                g.drawImage(wall.img, wall.x, wall.y, wall.width, wall.height, this);
+        for (GameObject wall : walls) {
+            if (wall.getImage() != null) {
+                g.drawImage(wall.getImage(), wall.getX(), wall.getY(), wall.getWidth(), wall.getHeight(), this);
             }
         }
-        for (myBlock ghost : ghosts) {
-            if (ghost.img != null) {
-                g.drawImage(ghost.img, ghost.x, ghost.y, ghost.width, ghost.height, this);
+        for (GameCharacter ghost : ghosts) {
+            if (ghost.getImage() != null) {
+                g.drawImage(ghost.getImage(), ghost.getX(), ghost.getY(), ghost.getWidth(), ghost.getHeight(), this);
             }
         }
         g.setColor(Color.white);
-        for (myBlock coin : coins) {
-            if (coin.img != null) {
-                g.drawImage(coin.img, coin.x, coin.y, coin.width, coin.height, this);
+        for (GameObject coin : coins) {
+            if (coin.getImage() != null) {
+                g.drawImage(coin.getImage(), coin.getX(), coin.getY(), coin.getWidth(), coin.getHeight(), this);
             } else {
-                g.fillOval(coin.x, coin.y, coin.width, coin.height);
+                g.fillOval(coin.getX(), coin.getY(), coin.getWidth(), coin.getHeight());
             }
         }
-        if (hero != null && hero.img != null) {
-            g.drawImage(hero.img, hero.x, hero.y, hero.width, hero.height, this);
+        if (hero != null && hero.getImage() != null) {
+            g.drawImage(hero.getImage(), hero.getX(), hero.getY(), hero.getWidth(), hero.getHeight(), this);
         }
 
         g.setColor(Color.white);
@@ -206,97 +161,110 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
         g.drawString("Score: " + score, 10, 20);
 
         if (gameOver) {
-            g.setColor(Color.red);
-            g.setFont(new Font("Arial", Font.BOLD, 40));
-            FontMetrics fm = g.getFontMetrics();
-            String msg = "GAME OVER";
-            int msgWidth = fm.stringWidth(msg);
-            g.drawString(msg, (mycols * boxsize - msgWidth) / 2, myrows * boxsize / 2);
+            if (coins.isEmpty()) {
+                g.setColor(Color.green);
+                g.setFont(new Font("Arial", Font.BOLD, 40));
+                String msg = "YOU WIN!";
+                int msgWidth = g.getFontMetrics().stringWidth(msg);
+                g.drawString(msg, (mycols * boxsize - msgWidth) / 2, myrows * boxsize / 2);
+            } else {
+                g.setColor(Color.red);
+                g.setFont(new Font("Arial", Font.BOLD, 40));
+                String msg = "GAME OVER";
+                int msgWidth = g.getFontMetrics().stringWidth(msg);
+                g.drawString(msg, (mycols * boxsize - msgWidth) / 2, myrows * boxsize / 2);
+            }
+            
+            g.setColor(Color.white);
+            g.setFont(new Font("Arial", Font.BOLD, 20));
+            String rMsg = "Press 'R' to Restart";
+            int rMsgWidth = g.getFontMetrics().stringWidth(rMsg);
+            g.drawString(rMsg, (mycols * boxsize - rMsgWidth) / 2, myrows * boxsize / 2 + 40);
         }
     }
 
     public void move() {
         if (gameOver)
             return;
-
-        if (hero.myDirection != hero.nextDirection) {
-            char oldDir = hero.myDirection;
-            hero.myDirection = hero.nextDirection;
-            hero.modifySpeed();
             
-            hero.x += hero.speedx;
-            hero.y += hero.speedy;
+        if (coins.isEmpty()) {
+            gameOver = true;
+            gameLoop.stop();
+            return;
+        }
+
+        if (hero.getDirection() != hero.getNextDirection()) {
+            char oldDir = hero.getDirection();
+            hero.setDirection(hero.getNextDirection());
+            hero.updateSpeed();
+            
+            hero.move();
             boolean canTurn = true;
-            for (myBlock wall : walls) {
-                if (checkCollision(hero, wall)) {
+            for (GameObject wall : walls) {
+                if (hero.checkCollision(wall)) {
                     canTurn = false;
                     break;
                 }
             }
-            hero.x -= hero.speedx;
-            hero.y -= hero.speedy;
+            hero.revertMove();
 
             if (canTurn) {
-                if (hero.myDirection == 'U') {
-                    hero.img = heroUpimg;
-                } else if (hero.myDirection == 'D') {
-                    hero.img = heroDownimg;
-                } else if (hero.myDirection == 'L') {
-                    hero.img = heroLeftimg;
-                } else if (hero.myDirection == 'R') {
-                    hero.img = heroRightimg;
-                }
+                if (hero.getDirection() == 'U') hero.setImage(heroUpimg);
+                else if (hero.getDirection() == 'D') hero.setImage(heroDownimg);
+                else if (hero.getDirection() == 'L') hero.setImage(heroLeftimg);
+                else if (hero.getDirection() == 'R') hero.setImage(heroRightimg);
             } else {
-                hero.myDirection = oldDir;
-                hero.modifySpeed();
+                hero.setDirection(oldDir);
+                hero.updateSpeed();
             }
         }
 
-        hero.x += hero.speedx;
-        hero.y += hero.speedy;
+        hero.move();
+        
+        // Wrap-around logic
+        if (hero.getX() < -boxsize) hero.setX(mycols * boxsize);
+        else if (hero.getX() > mycols * boxsize) hero.setX(-boxsize);
 
-        for (myBlock wall : walls) {
-            if (checkCollision(hero, wall)) {
-                hero.x -= hero.speedx;
-                hero.y -= hero.speedy;
+        for (GameObject wall : walls) {
+            if (hero.checkCollision(wall)) {
+                hero.revertMove();
                 break;
             }
         }
 
-        Iterator<myBlock> it = coins.iterator();
+        Iterator<GameObject> it = coins.iterator();
         while (it.hasNext()) {
-            myBlock coin = it.next();
-            if (checkCollision(hero, coin)) {
+            GameObject coin = it.next();
+            if (hero.checkCollision(coin)) {
                 it.remove();
                 score += 10;
             }
         }
 
-        for (myBlock ghost : ghosts) {
-            if (checkCollision(hero, ghost)) {
+        for (GameCharacter ghost : ghosts) {
+            if (hero.checkCollision(ghost)) {
                 gameOver = true;
                 gameLoop.stop();
                 return;
             }
 
-            ghost.x += ghost.speedx;
-            ghost.y += ghost.speedy;
-            for (myBlock wall1 : walls) {
-                if (checkCollision(ghost, wall1)) {
-                    ghost.x -= ghost.speedx;
-                    ghost.y -= ghost.speedy;
+            ghost.move();
+            
+            // Wrap-around logic for ghosts
+            if (ghost.getX() < -boxsize) ghost.setX(mycols * boxsize);
+            else if (ghost.getX() > mycols * boxsize) ghost.setX(-boxsize);
+
+            for (GameObject wall1 : walls) {
+                if (ghost.checkCollision(wall1)) {
+                    ghost.revertMove();
+                    
+                    // Simple logic to keep ghost moving by picking random until valid
                     char newDirection = directions[rand.nextInt(directions.length)];
-                    ghost.modifyDirection(newDirection);
+                    ghost.modifyDirection(newDirection, walls);
                     break;
                 }
             }
         }
-    }
-
-    // now here we will the chk the collision between the hero with ghost, food,
-    // wall
-    public boolean checkCollision(myBlock a, myBlock b) {
-        return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
     }
 
     @Override
@@ -312,13 +280,17 @@ public class Pacman extends JPanel implements ActionListener, KeyListener {
     @Override
     public void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_UP) {
-            hero.nextDirection = 'U';
+            hero.setNextDirection('U');
         } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
-            hero.nextDirection = 'D';
+            hero.setNextDirection('D');
         } else if (e.getKeyCode() == KeyEvent.VK_LEFT) {
-            hero.nextDirection = 'L';
+            hero.setNextDirection('L');
         } else if (e.getKeyCode() == KeyEvent.VK_RIGHT) {
-            hero.nextDirection = 'R';
+            hero.setNextDirection('R');
+        } else if (e.getKeyCode() == KeyEvent.VK_R) {
+            if (gameOver) {
+                resetGame();
+            }
         }
     }
 
